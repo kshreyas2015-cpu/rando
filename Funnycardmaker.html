@@ -1,0 +1,140 @@
+<div class="funny-card">
+  <h2>Funny Birthday Message Generator</h2>
+  <p class="funny-sub">Give me a name, age, and hobby — I’ll make it hilarious.</p>
+
+  <div class="funny-row">
+    <div class="funny-field">
+      <label>Name</label>
+      <input id="funnyName" type="text" placeholder="e.g., Alex" />
+    </div>
+
+    <div class="funny-field">
+      <label>Age</label>
+      <input id="funnyAge" type="number" placeholder="e.g., 32" />
+    </div>
+
+    <div class="funny-field">
+      <label>Hobby</label>
+      <input id="funnyHobby" type="text" placeholder="e.g., golf, knitting, gaming" />
+    </div>
+  </div>
+
+  <button id="funnyBtn">Generate Funny Message</button>
+
+  <div id="funnyOutput" class="funny-output"></div>
+</div>
+
+<style>
+  .funny-card {
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 24px;
+    margin-top: 20px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+    font-family: system-ui, sans-serif;
+  }
+
+  .funny-card h2 {
+    margin: 0 0 6px;
+    text-align: center;
+    font-size: 1.6rem;
+  }
+
+  .funny-sub {
+    text-align: center;
+    color: #666;
+    margin-bottom: 20px;
+  }
+
+  .funny-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  .funny-field {
+    flex: 1 1 200px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .funny-field label {
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+
+  .funny-field input {
+    padding: 10px;
+    border-radius: 10px;
+    border: 1px solid #ccc;
+    font-size: 1rem;
+  }
+
+  #funnyBtn {
+    margin-top: 16px;
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #ff7ae5, #7a7aff);
+    color: white;
+    font-size: 1.1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.1s ease;
+  }
+
+  #funnyBtn:active {
+    transform: scale(0.98);
+  }
+
+  .funny-output {
+    margin-top: 20px;
+    background: #faf7ff;
+    border: 1px solid #ddd;
+    border-radius: 12px;
+    padding: 16px;
+    min-height: 80px;
+    white-space: pre-wrap;
+    font-size: 1rem;
+  }
+</style>
+
+<script>
+  function generateFunnyMessage(name, age, hobby) {
+    const intro = `Happy Birthday, ${name}!`;
+
+    const ageJokes = [
+      `Wow, ${age} already? At this point you’re basically a vintage collectible.`,
+      `${age}? Don’t worry — you still act like you're ${Math.max(age - 20, 5)}.`,
+      `Turning ${age} is impressive. Most people stop counting after 29.`,
+      `${age} years old and still no instruction manual. Bold of you.`
+    ];
+
+    const hobbyJokes = [
+      `I hope you spend today doing your favorite thing: ${hobby}, and pretending it's a real skill.`,
+      `May your year be filled with more ${hobby} and fewer people judging you for it.`,
+      `If passion for ${hobby} burned calories, you'd be unstoppable.`,
+      `Here’s to another year of you claiming ${hobby} is a personality trait.`
+    ];
+
+    const randomAgeJoke = ageJokes[Math.floor(Math.random() * ageJokes.length)];
+    const randomHobbyJoke = hobbyJokes[Math.floor(Math.random() * hobbyJokes.length)];
+
+    return `${intro}\n\n${randomAgeJoke}\n${randomHobbyJoke}\n\nWith love,\nSomeone who ages slower than you.`;
+  }
+
+  document.getElementById("funnyBtn").addEventListener("click", () => {
+    const name = document.getElementById("funnyName").value.trim();
+    const age = document.getElementById("funnyAge").value.trim();
+    const hobby = document.getElementById("funnyHobby").value.trim();
+    const output = document.getElementById("funnyOutput");
+
+    if (!name || !age || !hobby) {
+      output.textContent = "Please fill in all fields so I can roast them properly.";
+      return;
+    }
+
+    output.textContent = generateFunnyMessage(name, age, hobby);
+  });
+</script>

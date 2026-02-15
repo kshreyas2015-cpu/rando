@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Nice Messages</title>
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: Arial, sans-serif;
+      color: #fff;
+      text-align: center;
+      background: linear-gradient(120deg, #ff9a9e, #fad0c4, #fbc2eb, #a18cd1, #fbc2eb);
+      background-size: 400% 400%;
+      animation: shimmer 12s ease infinite;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    h1 {
+      margin-bottom: 20px;
+      font-size: 2.5rem;
+      text-shadow: 0 0 8px rgba(0,0,0,0.4);
+    }
+
+    #message {
+      max-width: 600px;
+      font-size: 1.5rem;
+      margin-bottom: 30px;
+      padding: 15px 25px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.25);
+      box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+    }
+
+    button {
+      padding: 10px 20px;
+      font-size: 1.1rem;
+      border: none;
+      border-radius: 999px;
+      cursor: pointer;
+      background: #ffffffcc;
+      color: #333;
+      font-weight: bold;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.3);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.2s ease;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px rgba(0,0,0,0.35);
+      background: #fff;
+    }
+
+    button:active {
+      transform: translateY(1px);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+    }
+  </style>
+</head>
+<body>
+  <h1>Nice Messages</h1>
+  <div id="message">Click the button for a certified W compliment.</div>
+  <button id="nextBtn">New Message</button>
+
+  <script>
+    const messages = [
+      "Lowkey? You’ve got main character energy and everyone else is just background NPCs.",
+      "Your rizz is actually off the charts, don’t downplay it.",
+      "You’re not bunz, you’re peak performance in human form.",
+      "You give ‘I understood the assignment’ vibes every day.",
+      "If confidence was a stat, you’d be max level with bonus DLC.",
+      "You’re the type of person people feel safer around, even if they don’t know why.",
+      "Your brain has more W ideas than a group chat at 2 AM.",
+      "You’re the plot twist that makes the season actually good.",
+      "You’re the opposite of an L—pure walking W energy.",
+      "You’re the kind of person people remember randomly and smile about.",
+      // …you can keep adding until you hit as many as you want (50, 100, 200, etc.)
+    ];
+
+    // To simulate a “big database” and cycling, we’ll shuffle and loop:
+    let order = [];
+    let index = 0;
+
+    function shuffleOrder() {
+      order = Array.from(messages.keys());
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+      index = 0;
+    }
+
+    function nextMessage() {
+      if (order.length === 0 || index >= order.length) {
+        shuffleOrder();
+      }
+      const msgIndex = order[index++];
+      document.getElementById("message").textContent = messages[msgIndex];
+    }
+
+    document.getElementById("nextBtn").addEventListener("click", nextMessage);
+
+    // Show one on load
+    shuffleOrder();
+    nextMessage();
+  </script>
+</body>
+</html>

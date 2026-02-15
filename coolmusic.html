@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>YOU GOT RICKROLLED</title>
+  <style>
+    body {
+      background: black;
+      color: white;
+      font-family: sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      flex-direction: column;
+      text-align: center;
+    }
+    h1 {
+      font-size: 3rem;
+      animation: flash 1s infinite;
+    }
+    @keyframes flash {
+      0%, 100% { color: red; }
+      50% { color: yellow; }
+    }
+  </style>
+</head>
+<body>
+  <h1>🎵 YOU GOT RICKROLLED! 🎵</h1>
+  <audio autoplay>
+    <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" type="audio/mpeg" />
+    Your browser does not support the audio element.
+  </audio>
+</body>
+</html>

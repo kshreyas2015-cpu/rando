@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>To‑Do Tracker</title>
+<style>
+  body {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+    background: #ffffff;
+    color: #000000;
+    display: flex;
+    justify-content: center;
+    padding: 40px 10px;
+  }
+  #app {
+    width: 100%;
+    max-width: 500px;
+  }
+  h1 {
+    margin-top: 0;
+    text-align: center;
+  }
+  #newTaskRow {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  input[type="text"] {
+    flex: 1;
+    padding: 8px;
+    border: 1px solid #000000;
+    border-radius: 4px;
+    font-size: 1rem;
+  }
+  button {
+    padding: 8px 12px;
+    border: 1px solid #000000;
+    background: #ffffff;
+    color: #000000;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.95rem;
+  }
+  button:hover {
+    background: #f0f0f0;
+  }
+  ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 0;
+    border-bottom: 1px solid #ddd;
+    font-size: 0.95rem;
+  }
+  li span.task-text.done {
+    text-decoration: line-through;
+    opacity: 0.6;
+  }
+  .task-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>To‑Do List</h1>
+  <div id="newTaskRow">
+    <input id="taskInput" type="text" placeholder="What do you need to do?" />
+    <button id="addBtn">Add</button>
+  </div>
+  <ul id="taskList"></ul>
+</div>
+
+<script>
+  const taskInput = document.getElementById("taskInput");
+  const addBtn = document.getElementById("addBtn");
+  const taskList = document.getElementById("taskList");
+
+  function addTask() {
+    const text = taskInput.value.trim();
+    if (!text) return;
+
+    const li = document.createElement("li");
+
+    const left = document.createElement("div");
+    left.className = "task-left";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+
+    const span = document.createElement("span");
+    span.className = "task-text";
+    span.textContent = text;
+
+    checkbox.addEventListener("change", () => {
+      span.classList.toggle("done", checkbox.checked);
+    });
+
+    left.appendChild(checkbox);
+    left.appendChild(span);
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.textContent = "Delete";
+    deleteBtn.addEventListener("click", () => {
+      taskList.removeChild(li);
+    });
+
+    li.appendChild(left);
+    li.appendChild(deleteBtn);
+    taskList.appendChild(li);
+
+    taskInput.value = "";
+    taskInput.focus();
+  }
+
+  addBtn.addEventListener("click", addTask);
+  taskInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") addTask();
+  });
+</script>
+</body>
+</html>

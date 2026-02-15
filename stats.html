@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Pong Stats</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root {
+    --glow1: #ff7ae5;
+    --glow2: #7a7aff;
+    --glow3: #6affd8;
+    --glow4: #ffdd57;
+  }
+  body {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+    background: radial-gradient(circle at top, #111827, #020617);
+    color: #f9fafb;
+    min-height: 100vh;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: -50%;
+    background: conic-gradient(from 0deg, var(--glow1), var(--glow2), var(--glow3), var(--glow4), var(--glow1));
+    animation: spin 18s linear infinite;
+    opacity: 0.25;
+    z-index: -2;
+  }
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at center, transparent 0%, #020617 70%);
+    mix-blend-mode: multiply;
+    z-index: -1;
+  }
+  @keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+  .container {
+    max-width: 900px;
+    margin: 20px auto;
+    padding: 16px;
+    background: rgba(15,23,42,0.9);
+    border-radius: 16px;
+    box-shadow: 0 0 25px rgba(255,255,255,0.25);
+    border: 1px solid rgba(148,163,184,0.7);
+  }
+  h1 {
+    text-align: center;
+    margin-top: 0;
+  }
+  .charts {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    gap: 20px;
+  }
+  canvas {
+    background: #020617;
+    border-radius: 12px;
+    padding: 10px;
+  }
+  #backBtn {
+    display: block;
+    margin: 10px auto 0;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid #4b5563;
+    background: rgba(15,23,42,0.9);
+    color: #f9fafb;
+    cursor: pointer;
+  }
+  #backBtn:hover {
+    background: rgba(30,64,175,0.9);
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Pong Stats 📊</h1>
+  <div class="charts">
+    <canvas id="winLossChart"></canvas>
+    <canvas id="difficultyChart"></canvas>
+    <canvas id="rallyChart"></canvas>
+  </div>
+  <button id="backBtn" onclick="window.location.href='pong.html'">Back to Game</button>
+</div>
+
+<script>
+  const stats = JSON.parse(localStorage.getItem("pongStats") || "[]");
+
+  const labels = stats.map((s, i) => `Game ${i + 1}`);
+  const playerWins = stats.map(s => s.winner === "Player" ? 1 : 0);
+  const botWins = stats.map(s => s.winner === "Bot" ? 1 : 0);
+
+  const diffCounts = { easy: 0, medium: 0, hard: 0 };
+  stats.forEach(s => {
+    if (diffCounts[s.difficulty] !== undefined) diffCounts[s.difficulty]++;
+  });
+
+  const rallyLabels = stats.map((s, i) => `Game ${i + 1}`);
+  const rallyData = stats.map(s => s.rally || 0);
+
+  const ctx1 = document.getElementById("winLossChart").getContext("2d");
+  new Chart(ctx1, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: "Player Wins",
+          data: playerWins,
+          borderColor: "#22c55e",
+          backgroundColor: "rgba(34,197,94,0.2)",
+          tension: 0.3
+        },
+        {
+          label: "Bot Wins",
+          data: botWins,
+          borderColor: "#f97316",
+          backgroundColor: "rgba(249,115,22,0.2)",
+          tension: 0.3
+        }
+      ]
+    },
+    options: {
+      plugins: { legend: { labels: { color: "#e5e7eb" } } },
+      scales: {
+        x: { ticks: { color: "#9ca3af" }, grid: { color: "#1f2937" } },
+        y: { ticks: { color: "#9ca3af" }, grid: { color: "#1f2937" } }
+      }
+    }
+  });
+
+  const ctx2 = document.getElementById("difficultyChart").getContext("2d");
+  new Chart(ctx2, {
+    type: "pie",
+    data: {
+      labels: ["Easy", "Medium", "Hard"],
+      datasets: [{
+        data: [diffCounts.easy, diffCounts.medium, diffCounts.hard],
+        backgroundColor: ["#22c55e", "#3b82f6", "#f97316"]
+      }]
+    },
+    options: {
+      plugins: { legend: { labels: { color: "#e5e7eb" } } }
+    }
+  });
+
+  const ctx3 = document.getElementById("rallyChart").getContext("2d");
+  new Chart(ctx3, {
+    type: "bar",
+    data: {
+      labels: rallyLabels,
+      datasets: [{
+        label: "Rally Length",
+        data: rallyData,
+        backgroundColor: "#a855f7"
+      }]
+    },
+    options: {
+      plugins: { legend: { labels: { color: "#e5e7eb" } } },
+      scales: {
+        x: { ticks: { color: "#9ca3af" }, grid: { color: "#1f2937" } },
+        y: { ticks: { color: "#9ca3af" }, grid: { color: "#1f2937" } }
+      }
+    }
+  });
+</script>
+</body>
+</html>

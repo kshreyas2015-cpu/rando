@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Pong Deluxe</title>
+<style>
+  :root {
+    --glow1: #ff7ae5;
+    --glow2: #7a7aff;
+    --glow3: #6affd8;
+    --glow4: #ffdd57;
+  }
+  body {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+    background: radial-gradient(circle at top, #111827, #020617);
+    overflow: hidden;
+    color: #f9fafb;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: -50%;
+    background: conic-gradient(from 0deg, var(--glow1), var(--glow2), var(--glow3), var(--glow4), var(--glow1));
+    animation: spin 18s linear infinite;
+    opacity: 0.25;
+    z-index: -2;
+  }
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at center, transparent 0%, #020617 70%);
+    mix-blend-mode: multiply;
+    z-index: -1;
+  }
+  @keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+  h1 {
+    text-align: center;
+    margin: 10px 0 0;
+  }
+  #hint {
+    text-align: center;
+    font-size: 0.85rem;
+    color: #9ca3af;
+  }
+  #topBar {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+  select, button {
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid #4b5563;
+    background: rgba(15,23,42,0.9);
+    color: #f9fafb;
+    cursor: pointer;
+    font-size: 0.85rem;
+  }
+  button:hover {
+    background: rgba(30,64,175,0.9);
+  }
+  #gameContainer {
+    display: flex;
+    justify-content: center;
+    margin-top: 10px;
+  }
+  #gameCanvas {
+    background: radial-gradient(circle at top, #020617, #000);
+    border-radius: 12px;
+    box-shadow: 0 0 25px rgba(255,255,255,0.25);
+    border: 2px solid rgba(148,163,184,0.7);
+  }
+  #scoreBar {
+    text-align: center;
+    margin-top: 6px;
+    font-size: 0.95rem;
+  }
+  #roundBar {
+    text-align: center;
+    margin-top: 2px;
+    font-size: 0.85rem;
+    color: #e5e7eb;
+  }
+  #historyContainer {
+    width: 420px;
+    max-width: 90vw;
+    margin: 12px auto;
+  }
+  #historyContainer h2 {
+    margin: 0 0 4px;
+    font-size: 0.95rem;
+  }
+  #history {
+    max-height: 150px;
+    overflow-y: auto;
+    border-radius: 8px;
+    border: 1px solid #4b5563;
+    background: rgba(15,23,42,0.9);
+    font-size: 0.8rem;
+    padding: 6px;
+  }
+  .history-item {
+    border-bottom: 1px solid #1f2937;
+    padding: 3px 0;
+  }
+  .history-item:last-child {
+    border-bottom: none;
+  }
+  .tag {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    margin-left: 4px;
+    background: #020617;
+    border: 1px solid #4b5563;
+  }
+  #healthBar {
+    text-align: center;
+    margin-top: 4px;
+    font-size: 0.85rem;
+  }
+  .heart {
+    color: #f97373;
+    margin: 0 2px;
+  }
+  #viewStatsBtn {
+    display: block;
+    margin: 8px auto 0;
+  }
+</style>
+</head>
+<body>
+<h1>Pong Deluxe vs Bot</h1>
+<div id="hint">W/S or ↑/↓ to move. First to 5 points per round. Best of 5 rounds.</div>
+
+<div id="topBar">
+  <label>Difficulty:
+    <select id="difficulty">
+      <option value="easy">Easy</option>
+      <option value="medium" selected>Medium</option>
+      <option value="hard">Hard</option>
+    </select>
+  </label>
+  <button id="startBtn">Start / Restart Match</button>
+</div>
+
+<div id="gameContainer">
+  <canvas id="gameCanvas" width="700" height="450"></canvas>
+</div>
+
+<div id="scoreBar">Player: 0 | Bot: 0</div>
+<div id="roundBar">Round: 1 / 5 &nbsp;|&nbsp; Player Rounds: 0 &nbsp;|&nbsp; Bot Rounds: 0</div>
+<div id="healthBar">Player Health:
+  <span id="playerHealth"></span> &nbsp;|&nbsp;
+  Bot Health: <span id="botHealth"></span>
+</div>
+
+<div id="historyContainer">
+  <h2>Game History</h2>
+  <div id="history"></div>
+</div>
+
+<button id="viewStatsBtn" onclick="window.location.href='stats.html'">View Stats 📊</button>
+
+<script>
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+  const startBtn = document.getElementById("startBtn");
+  const difficultySelect = document.getElementById("difficulty");
+  const scoreEl = document.getElementById("scoreBar");
+  const roundEl = document.getElementById("roundBar");
+  const historyEl = document.getElementById("history");
+  const playerHealthEl = document.getElementById("playerHealth");
+  const botHealthEl = document.getElementById("botHealth");
+
+  const WIDTH = canvas.width;
+  const HEIGHT = canvas.height;
+
+  const paddleWidth = 12;
+  const basePaddleHeight = 80;
+  const ballSize = 10;
+  const winningScore = 5;
+  const totalRounds = 5;
+  const maxHealth = 3;
+
+  let playerY, botY;
+  let playerHeight, botHeight;
+  let balls;
+  let playerScore = 0;
+  let botScore = 0;
+  let playerRounds = 0;
+  let botRounds = 0;
+  let currentRound = 1;
+  let upPressed = false;
+  let downPressed = false;
+  let wPressed = false;
+  let sPressed = false;
+  let gameRunning = false;
+  let rallyCount = 0;
+  let reverseControls = false;
+  let shieldPlayer = 0;
+  let shieldBot = 0;
+  let playerHealth = maxHealth;
+  let botHealth = maxHealth;
+  let screenShakeFrames = 0;
+
+  function resetPaddles() {
+    playerY = HEIGHT / 2 - basePaddleHeight / 2;
+    botY = HEIGHT / 2 - basePaddleHeight / 2;
+    playerHeight = basePaddleHeight;
+    botHeight = basePaddleHeight;
+    reverseControls = false;
+    shieldPlayer = 0;
+    shieldBot = 0;
+    playerHealth = maxHealth;
+    botHealth = maxHealth;
+    updateHealthUI();
+  }
+
+  function createBall(isFireball = false) {
+    const speed = 4;
+    const angle = (Math.random() * 0.6 - 0.3);
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    return {
+      x: WIDTH / 2,
+      y: HEIGHT / 2,
+      vx: dir * speed,
+      vy: speed * angle,
+      fireball: isFireball,
+      curve: false,
+      speedBoost: false
+    };
+  }
+
+  function resetRound() {
+    playerScore = 0;
+    botScore = 0;
+    rallyCount = 0;
+    resetPaddles();
+    balls = [createBall()];
+    updateScoreUI();
+  }
+
+  function resetMatch() {
+    playerRounds = 0;
+    botRounds = 0;
+    currentRound = 1;
+    resetRound();
+    updateRoundUI();
+    gameRunning = true;
+  }
+
+  function updateScoreUI() {
+    scoreEl.textContent = `Player: ${playerScore} | Bot: ${botScore}`;
+  }
+
+  function updateRoundUI() {
+    roundEl.textContent = `Round: ${currentRound} / ${totalRounds} | Player Rounds: ${playerRounds} | Bot Rounds: ${botRounds}`;
+  }
+
+  function updateHealthUI() {
+    playerHealthEl.innerHTML = "❤".repeat(playerHealth);
+    botHealthEl.innerHTML = "❤".repeat(botHealth);
+  }
+
+  function logHistory(winner, difficulty, finalPlayerScore, finalBotScore, rally) {
+    const item = document.createElement("div");
+    item.className = "history-item";
+    const time = new Date().toLocaleTimeString();
+    item.innerHTML = `
+      <strong>${winner}</strong> won 
+      <span class="tag">${finalPlayerScore} - ${finalBotScore}</span>
+      <span class="tag">${difficulty}</span>
+      <span class="tag">Rally: ${rally}</span>
+      <span style="float:right;color:#6b7280;">${time}</span>
+    `;
+    historyEl.prepend(item);
+
+    const stats = JSON.parse(localStorage.getItem("pongStats") || "[]");
+    stats.push({
+      winner,
+      difficulty,
+      playerScore: finalPlayerScore,
+      botScore: finalBotScore,
+      rally,
+      timestamp: Date.now()
+    });
+    localStorage.setItem("pongStats", JSON.stringify(stats));
+  }
+
+  function getBotSpeed() {
+    const diff = difficultySelect.value;
+    if (diff === "easy") return 3;
+    if (diff === "medium") return 4.5;
+    return 6;
+  }
+
+  function getBotError() {
+    const diff = difficultySelect.value;
+    if (diff === "easy") return 50;
+    if (diff === "medium") return 25;
+    return 10;
+  }
+
+  function maybeSpawnPowerup() {
+    if (Math.random() < 0.02) {
+      const typePool = [
+        "speedBoost", "multiBall", "curveBall",
+        "fireball", "paddleGrow", "paddleShrinkBot",
+        "shieldPlayer", "shieldBot", "reverseControls", "screenShake"
+      ];
+      const type = typePool[Math.floor(Math.random() * typePool.length)];
+      applyPowerup(type);
+    }
+  }
+
+  function applyPowerup(type) {
+    switch (type) {
+      case "speedBoost":
+        balls.forEach(b => { b.vx *= 1.4; b.vy *= 1.4; b.speedBoost = true; });
+        break;
+      case "multiBall":
+        const newBalls = [];
+        balls.forEach(b => {
+          const b2 = { ...b };
+          b2.vx *= -1;
+          newBalls.push(b2);
+        });
+        balls = balls.concat(newBalls);
+        break;
+      case "curveBall":
+        balls.forEach(b => { b.curve = true; });
+        break;
+      case "fireball":
+        balls.forEach(b => { b.fireball = true; });
+        break;
+      case "paddleGrow":
+        playerHeight = Math.min(playerHeight + 25, HEIGHT * 0.7);
+        break;
+      case "paddleShrinkBot":
+        botHeight = Math.max(botHeight - 20, 40);
+        break;
+      case "shieldPlayer":
+        shieldPlayer = 1;
+        break;
+      case "shieldBot":
+        shieldBot = 1;
+        break;
+      case "reverseControls":
+        reverseControls = true;
+        break;
+      case "screenShake":
+        screenShakeFrames = 20;
+        break;
+    }
+  }
+
+  function update() {
+    if (!gameRunning) return;
+
+    const playerSpeed = 6;
+    let moveUp = upPressed || wPressed;
+    let moveDown = downPressed || sPressed;
+    if (reverseControls) {
+      [moveUp, moveDown] = [moveDown, moveUp];
+    }
+    if (moveUp) playerY -= playerSpeed;
+    if (moveDown) playerY += playerSpeed;
+    playerY = Math.max(0, Math.min(HEIGHT - playerHeight, playerY));
+
+    const botCenter = botY + botHeight / 2;
+    const targetY = balls[0].y + (Math.random() * getBotError() - getBotError() / 2);
+    const botSpeed = getBotSpeed();
+    if (botCenter < targetY) botY += botSpeed;
+    else if (botCenter > targetY) botY -= botSpeed;
+    botY = Math.max(0, Math.min(HEIGHT - botHeight, botY));
+
+    balls.forEach(b => {
+      b.x += b.vx;
+      b.y += b.vy;
+      if (b.curve) {
+        b.vy += (Math.random() - 0.5) * 0.2;
+      }
+      if (b.y <= 0 || b.y + ballSize >= HEIGHT) {
+        b.vy = -b.vy;
+      }
+
+      if (
+        b.x <= 20 &&
+        b.y + ballSize >= playerY &&
+        b.y <= playerY + playerHeight
+      ) {
+        rallyCount++;
+        if (b.fireball) {
+          if (shieldPlayer > 0) {
+            shieldPlayer = 0;
+          } else {
+            playerHealth--;
+            updateHealthUI();
+            if (playerHealth <= 0) {
+              botScore++;
+              updateScoreUI();
+              checkScoreEnd();
+              resetPaddles();
+              balls = [createBall()];
+              return;
+            }
+          }
+        }
+        b.vx = Math.abs(b.vx);
+        const hitPos = (b.y + ballSize / 2) - (playerY + playerHeight / 2);
+        b.vy = hitPos * 0.15;
+      }
+
+      if (
+        b.x + ballSize >= WIDTH - 20 &&
+        b.y + ballSize >= botY &&
+        b.y <= botY + botHeight
+      ) {
+        rallyCount++;
+        if (b.fireball) {
+          if (shieldBot > 0) {
+            shieldBot = 0;
+          } else {
+            botHealth--;
+            updateHealthUI();
+            if (botHealth <= 0) {
+              playerScore++;
+              updateScoreUI();
+              checkScoreEnd();
+              resetPaddles();
+              balls = [createBall()];
+              return;
+            }
+          }
+        }
+        b.vx = -Math.abs(b.vx);
+        const hitPos = (b.y + ballSize / 2) - (botY + botHeight / 2);
+        b.vy = hitPos * 0.15;
+      }
+
+      if (b.x < -50) {
+        botScore++;
+        updateScoreUI();
+        checkScoreEnd();
+        resetPaddles();
+        balls = [createBall()];
+        return;
+      } else if (b.x > WIDTH + 50) {
+        playerScore++;
+        updateScoreUI();
+        checkScoreEnd();
+        resetPaddles();
+        balls = [createBall()];
+        return;
+      }
+    });
+
+    maybeSpawnPowerup();
+    draw();
+    requestAnimationFrame(update);
+  }
+
+  function checkScoreEnd() {
+    if (playerScore >= winningScore || botScore >= winningScore) {
+      const winner = playerScore > botScore ? "Player" : "Bot";
+      if (winner === "Player") playerRounds++;
+      else botRounds++;
+
+      logHistory(winner, difficultySelect.value, playerScore, botScore, rallyCount);
+
+      if (playerRounds >= 3 || botRounds >= 3 || currentRound >= totalRounds) {
+        gameRunning = false;
+        alert(`${winner} wins the match!`);
+      } else {
+        currentRound++;
+        updateRoundUI();
+        resetRound();
+      }
+    }
+  }
+
+  function drawNet() {
+    ctx.strokeStyle = "#4b5563";
+    ctx.setLineDash([6, 8]);
+    ctx.beginPath();
+    ctx.moveTo(WIDTH / 2, 0);
+    ctx.lineTo(WIDTH / 2, HEIGHT);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  function draw() {
+    if (screenShakeFrames > 0) {
+      screenShakeFrames--;
+      const dx = (Math.random() - 0.5) * 8;
+      const dy = (Math.random() - 0.5) * 8;
+      ctx.setTransform(1, 0, 0, 1, dx, dy);
+    } else {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+
+    const gradient = ctx.createRadialGradient(
+      WIDTH / 2, HEIGHT / 2, 50,
+      WIDTH / 2, HEIGHT / 2, 400
+    );
+    gradient.addColorStop(0, "#020617");
+    gradient.addColorStop(1, "#000000");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    drawNet();
+
+    ctx.fillStyle = "#e5e7eb";
+    ctx.fillRect(10, playerY, paddleWidth, playerHeight);
+    ctx.fillRect(WIDTH - 22, botY, paddleWidth, botHeight);
+
+    balls.forEach(b => {
+      if (b.fireball) ctx.fillStyle = "#f97316";
+      else if (b.speedBoost) ctx.fillStyle = "#22c55e";
+      else if (b.curve) ctx.fillStyle = "#38bdf8";
+      else ctx.fillStyle = "#facc15";
+      ctx.fillRect(b.x, b.y, ballSize, ballSize);
+    });
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowUp") upPressed = true;
+    if (e.key === "ArrowDown") downPressed = true;
+    if (e.key === "w" || e.key === "W") wPressed = true;
+    if (e.key === "s" || e.key === "S") sPressed = true;
+  });
+
+  document.addEventListener("keyup", (e) => {
+    if (e.key === "ArrowUp") upPressed = false;
+    if (e.key === "ArrowDown") downPressed = false;
+    if (e.key === "w" || e.key === "W") wPressed = false;
+    if (e.key === "s" || e.key === "S") sPressed = false;
+  });
+
+  startBtn.addEventListener("click", () => {
+    resetMatch();
+    draw();
+    requestAnimationFrame(update);
+  });
+
+  resetMatch();
+  draw();
+</script>
+</body>
+</html>

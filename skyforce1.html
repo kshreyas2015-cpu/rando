@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Tesla-Style Sky Force Game with Bosses</title>
+<style>
+  body {
+    margin: 0;
+    overflow: hidden;
+    font-family: system-ui, sans-serif;
+    color: #f9fafb;
+    background: #000;
+  }
+  #ui {
+    position: fixed;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    z-index: 10;
+    background: rgba(15,23,42,0.9);
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid #4b5563;
+  }
+  select, button {
+    padding: 4px 8px;
+    border-radius: 999px;
+    border: 1px solid #4b5563;
+    background: #020617;
+    color: #f9fafb;
+    cursor: pointer;
+    font-size: 0.8rem;
+  }
+  #stats {
+    position: fixed;
+    top: 44px;
+    left: 8px;
+    font-size: 0.8rem;
+    z-index: 10;
+    text-shadow: 0 0 4px #000;
+  }
+  #overlay {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at top, rgba(15,23,42,0.95), rgba(0,0,0,0.98));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+  }
+  #menu {
+    background: rgba(15,23,42,0.95);
+    border-radius: 16px;
+    padding: 18px 22px;
+    border: 1px solid #4b5563;
+    box-shadow: 0 0 25px rgba(255,255,255,0.15);
+    max-width: 360px;
+    width: 90%;
+  }
+  #menu h2 {
+    margin-top: 0;
+    text-align: center;
+  }
+  #menu label {
+    display: block;
+    margin-top: 8px;
+    font-size: 0.85rem;
+  }
+  #menu select {
+    width: 100%;
+    margin-top: 4px;
+  }
+  #menu button {
+    width: 100%;
+    margin-top: 12px;
+  }
+  #bossBarContainer {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    height: 10px;
+    z-index: 9;
+    pointer-events: none;
+  }
+  #bossBarBg {
+    width: 100%;
+    height: 100%;
+    background: rgba(15,23,42,0.8);
+    border-radius: 999px;
+    border: 1px solid #4b5563;
+    overflow: hidden;
+  }
+  #bossBarFill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #22c55e, #facc15, #f97316, #ef4444);
+    transition: width 0.1s linear;
+  }
+  #bossLabel {
+    position: absolute;
+    top: -14px;
+    left: 0;
+    font-size: 0.7rem;
+    color: #e5e7eb;
+    text-shadow: 0 0 4px #000;
+  }
+  canvas {
+    display: block;
+  }
+</style>
+</head>
+<body>
+<div id="ui">
+  <span>Difficulty:</span>
+  <select id="difficulty">
+    <option value="easy">Easy</option>
+    <option value="medium" selected>Medium</option>
+    <option value="hard">Hard</option>
+  </select>
+</div>
+<div id="stats">
+  <div>Score: <span id="scoreEl">0</span></div>
+  <div>Health: <span id="healthEl">100</span></div>
+</div>
+
+<div id="bossBarContainer" style="display:none;">
+  <div id="bossLabel"></div>
+  <div id="bossBarBg">
+    <div id="bossBarFill"></div>
+  </div>
+</div>
+
+<div id="overlay">
+  <div id="menu">
+    <h2>Sky Force Style</h2>
+    <label>Plane Style</label>
+    <select id="planeStyle">
+      <option value="P1">P1 — Metallic Blue Fighter</option>
+      <option value="P2">P2 — Red/Black Aggressive Jet</option>
+      <option value="P3">P3 — Silver Sci‑Fi Drone</option>
+      <option value="P4">P4 — Heavy Gunship</option>
+    </select>
+
+    <label>Background Style</label>
+    <select id="bgStyle">
+      <option value="B1">B1 — Deep Space Nebula</option>
+      <option value="B2">B2 — Dark Horizon Glow</option>
+      <option value="B3">B3 — Parallax Starfield</option>
+      <option value="B4">B4 — Nebula + Parallax Hybrid</option>
+    </select>
+
+    <button id="startBtn">Start Game</button>
+  </div>
+</div>
+
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+let W = window.innerWidth;
+let H = window.innerHeight;
+canvas.width = W;
+canvas.height = H;
+
+window.addEventListener("resize", () => {
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = W;
+  canvas.height = H;
+});
+
+const difficultySelect = document.getElementById("difficulty");
+const scoreEl = document.getElementById("scoreEl");
+const healthEl = document.getElementById("healthEl");
+const overlay = document.getElementById("overlay");
+const startBtn = document.getElementById("startBtn");
+const planeStyleSelect = document.getElementById("planeStyle");
+const bgStyleSelect = document.getElementById("bgStyle");
+const bossBarContainer = document.getElementById("bossBarContainer");
+const bossBarFill = document.getElementById("bossBarFill");
+const bossLabel = document.getElementById("bossLabel");
+
+let mouseX = W / 2;
+let mouseY = H * 0.8;
+
+canvas.addEventListener("mousemove", (e) => {
+  const rect = canvas.getBoundingClientRect();
+  mouseX = e.clientX - rect.left;
+  mouseY = e.clientY - rect.top;
+});
+
+const player = {
+  x: W / 2,
+  y: H * 0.8,
+  w: 60,
+  h: 60,
+  health: 100,
+  maxHealth: 100,
+  speed: 0.15,
+  spread: 1,
+  rapidFire: false,
+  shield: 0,
+  damage: 10
+};
+
+let bullets = [];
+let enemies = [];
+let enemyBullets = [];
+let powerups = [];
+let lastShotTime = 0;
+let lastEnemySpawn = 0;
+let lastShooterSpawn = 0;
+let lastPowerupSpawn = 0;
+let score = 0;
+let running = false;
+let lastTime = 0;
+
+let planeStyle = "P1";
+let bgStyle = "B1";
+
+const starsFar = [];
+const starsMid = [];
+const starsNear = [];
+for (let i = 0; i < 80; i++) starsFar.push({ x: Math.random()*W, y: Math.random()*H, s: 1 });
+for (let i = 0; i < 50; i++) starsMid.push({ x: Math.random()*W, y: Math.random()*H, s: 1.5 });
+for (let i = 0; i < 30; i++) starsNear.push({ x: Math.random()*W, y: Math.random()*H, s: 2 });
+
+function getDifficultySettings() {
+  const diff = difficultySelect.value;
+  if (diff === "easy") {
+    return {
+      enemySpawnInterval: 900,
+      shooterSpawnInterval: 2500,
+      powerupInterval: 7000,
+      enemySpeed: 1.5,
+      bulletInterval: 220
+    };
+  } else if (diff === "medium") {
+    return {
+      enemySpawnInterval: 650,
+      shooterSpawnInterval: 2000,
+      powerupInterval: 6000,
+      enemySpeed: 2.2,
+      bulletInterval: 180
+    };
+  } else {
+    return {
+      enemySpawnInterval: 450,
+      shooterSpawnInterval: 1500,
+      powerupInterval: 5000,
+      enemySpeed: 2.8,
+      bulletInterval: 140
+    };
+  }
+}
+
+function resetGame() {
+  player.x = W / 2;
+  player.y = H * 0.8;
+  player.health = player.maxHealth;
+  player.spread = 1;
+  player.rapidFire = false;
+  player.shield = 0;
+  player.damage = 10;
+  bullets = [];
+  enemies = [];
+  enemyBullets = [];
+  powerups = [];
+  score = 0;
+  scoreEl.textContent = score;
+  healthEl.textContent = player.health;
+  lastShotTime = 0;
+  lastEnemySpawn = 0;
+  lastShooterSpawn = 0;
+  lastPowerupSpawn = 0;
+  boss = null;
+  bossActive = false;
+  nextBossIndex = 0;
+  bossBarContainer.style.display = "none";
+}
+
+function spawnEnemy(type) {
+  const x = Math.random() * (W - 60) + 30;
+  const y = -40;
+  const settings = getDifficultySettings();
+  if (type === "E1") {
+    enemies.push({
+      type,
+      x, y,
+      w: 40, h: 40,
+      hp: 20,
+      speed: settings.enemySpeed + 0.3,
+      shooter: false,
+      shootCooldown: 0,
+      lastShot: 0
+    });
+  } else if (type === "E2") {
+    enemies.push({
+      type,
+      x, y,
+      w: 60, h: 60,
+      hp: 40,
+      speed: settings.enemySpeed * 0.7,
+      shooter: false,
+      shootCooldown: 0,
+      lastShot: 0
+    });
+  } else if (type === "E3") {
+    enemies.push({
+      type,
+      x, y,
+      w: 30, h: 30,
+      hp: 15,
+      speed: settings.enemySpeed + 0.8,
+      shooter: false,
+      shootCooldown: 0,
+      lastShot: 0
+    });
+  } else if (type === "E4") {
+    enemies.push({
+      type,
+      x, y,
+      w: 45, h: 45,
+      hp: 30,
+      speed: settings.enemySpeed,
+      shooter: true,
+      shootCooldown: 1000 + Math.random()*500,
+      lastShot: 0
+    });
+  }
+}
+
+function spawnPowerup() {
+  const types = ["spread", "rapid", "shield", "health", "damage"];
+  const type = types[Math.floor(Math.random() * types.length)];
+  const x = Math.random() * (W - 40) + 20;
+  const y = -30;
+  powerups.push({
+    x,
+    y,
+    w: 30,
+    h: 30,
+    type,
+    speed: 1.5
+  });
+}
+
+function shoot(time) {
+  const settings = getDifficultySettings();
+  const interval = player.rapidFire ? settings.bulletInterval * 0.6 : settings.bulletInterval;
+  if (time - lastShotTime < interval) return;
+  lastShotTime = time;
+
+  const baseBullet = { x: player.x, y: player.y - player.h / 2, vy: -7, w: 6, h: 14 };
+  if (player.spread === 1) {
+    bullets.push({ ...baseBullet, vx: 0 });
+  } else if (player.spread === 2) {
+    bullets.push({ ...baseBullet, vx: -1.5 });
+    bullets.push({ ...baseBullet, vx: 1.5 });
+  } else {
+    bullets.push({ ...baseBullet, vx: 0 });
+    bullets.push({ ...baseBullet, vx: -2 });
+    bullets.push({ ...baseBullet, vx: 2 });
+  }
+}
+
+function spawnEnemyBullet(enemy, speedMul = 1, spreadAngle = 0) {
+  const base = {
+    x: enemy.x,
+    y: enemy.y + enemy.h / 2,
+    w: 6,
+    h: 14,
+    vy: 3.2 * speedMul,
+    vx: (player.x - enemy.x) * 0.01 * speedMul
+  };
+  if (spreadAngle === 0) {
+    enemyBullets.push(base);
+  } else {
+    const angleBase = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+    const angles = [angleBase - spreadAngle, angleBase, angleBase + spreadAngle];
+    angles.forEach(a => {
+      enemyBullets.push({
+        x: enemy.x,
+        y: enemy.y + enemy.h / 2,
+        w: 6,
+        h: 14,
+        vx: Math.cos(a) * 3.2 * speedMul,
+        vy: Math.sin(a) * 3.2 * speedMul
+      });
+    });
+  }
+}
+
+function rectsCollide(a, b) {
+  return (
+    a.x - a.w / 2 < b.x + b.w / 2 &&
+    a.x + a.w / 2 > b.x - b.w / 2 &&
+    a.y - a.h / 2 < b.y + b.h / 2 &&
+    a.y + a.h / 2 > b.y - b.h / 2
+  );
+}
+
+function applyPowerup(type) {
+  switch (type) {
+    case "spread":
+      player.spread = Math.min(player.spread + 1, 3);
+      break;
+    case "rapid":
+      player.rapidFire = true;
+      setTimeout(() => { player.rapidFire = false; }, 8000);
+      break;
+    case "shield":
+      player.shield += 1;
+      break;
+    case "health":
+      player.health = Math.min(player.health + 30, player.maxHealth);
+      healthEl.textContent = player.health;
+      break;
+    case "damage":
+      player.damage += 5;
+      setTimeout(() => { player.damage = 10; }, 8000);
+      break;
+  }
+}
+
+function damagePlayer(amount) {
+  if (player.shield > 0) {
+    player.shield--;
+    return;
+  }
+  player.health -= amount;
+  healthEl.textContent = Math.max(player.health, 0);
+}
+
+let boss = null;
+let bossActive = false;
+let nextBossIndex = 0;
+const bossThresholds = [1000, 3000, 6000, 10000];
+const bossTypes = ["BOSS1", "BOSS2", "BOSS3", "BOSS4"];
+
+function spawnBoss(type) {
+  bossActive = true;
+  enemies = [];
+  enemyBullets = [];
+  powerups = [];
+  let baseHP = 300;
+  if (difficultySelect.value === "medium") baseHP = 400;
+  if (difficultySelect.value === "hard") baseHP = 500;
+
+  if (type === "BOSS1") {
+    boss = {
+      type,
+      name: "Dreadnought",
+      x: W / 2,
+      y: H * 0.25,
+      w: 220,
+      h: 120,
+      hp: baseHP,
+      maxHp: baseHP,
+      phase: 1,
+      lastAttack: 0,
+      attackInterval: 1200,
+      moveDir: 1
+    };
+  } else if (type === "BOSS2") {
+    boss = {
+      type,
+      name: "Void Serpent",
+      x: W / 2,
+      y: H * 0.2,
+      w: 260,
+      h: 80,
+      hp: baseHP,
+      maxHp: baseHP,
+      phase: 1,
+      lastAttack: 0,
+      attackInterval: 900,
+      moveDir: 1
+    };
+  } else if (type === "BOSS3") {
+    boss = {
+      type,
+      name: "Tesla Core",
+      x: W / 2,
+      y: H * 0.25,
+      w: 140,
+      h: 140,
+      hp: baseHP,
+      maxHp: baseHP,
+      phase: 1,
+      lastAttack: 0,
+      attackInterval: 1000,
+      moveDir: 1,
+      teleportCooldown: 2000,
+      lastTeleport: 0
+    };
+  } else if (type === "BOSS4") {
+    boss = {
+      type,
+      name: "Inferno Titan",
+      x: W / 2,
+      y: H * 0.3,
+      w: 200,
+      h: 160,
+      hp: baseHP,
+      maxHp: baseHP,
+      phase: 1,
+      lastAttack: 0,
+      attackInterval: 1100,
+      moveDir: 1,
+      chargeCooldown: 2500,
+      lastCharge: 0,
+      charging: false
+    };
+  }
+
+  bossBarContainer.style.display = "block";
+  bossLabel.textContent = boss.name;
+  bossBarFill.style.width = "100%";
+}
+
+function updateBoss(time, dt) {
+  if (!boss) return;
+
+  const hpRatio = Math.max(boss.hp, 0) / boss.maxHp;
+  bossBarFill.style.width = (hpRatio * 100).toFixed(1) + "%";
+
+  if (hpRatio < 0.7 && boss.phase === 1) {
+    boss.phase = 2;
+    boss.attackInterval *= 0.8;
+  }
+  if (hpRatio < 0.4 && boss.phase === 2) {
+    boss.phase = 3;
+    boss.attackInterval *= 0.8;
+  }
+
+  boss.x += boss.moveDir * 0.15 * dt;
+  if (boss.x - boss.w/2 < 40 || boss.x + boss.w/2 > W - 40) {
+    boss.moveDir *= -1;
+  }
+
+  if (boss.type === "BOSS3" && time - boss.lastTeleport > boss.teleportCooldown) {
+    boss.lastTeleport = time;
+    boss.x = 80 + Math.random() * (W - 160);
+  }
+
+  if (boss.type === "BOSS4" && !boss.charging && time - boss.lastCharge > boss.chargeCooldown) {
+    boss.charging = true;
+    boss.lastCharge = time;
+  }
+  if (boss.type === "BOSS4" && boss.charging) {
+    boss.y += 0.4 * dt;
+    if (boss.y > H * 0.5) {
+      boss.charging = false;
+      boss.y = H * 0.3;
+    }
+  }
+
+  if (time - boss.lastAttack > boss.attackInterval) {
+    boss.lastAttack = time;
+    bossAttackPattern();
+  }
+
+  if (rectsCollide(
+    { x: player.x, y: player.y, w: player.w, h: player.h },
+    { x: boss.x, y: boss.y, w: boss.w, h: boss.h }
+  )) {
+    damagePlayer(25);
+  }
+}
+
+function bossAttackPattern() {
+  if (!boss) return;
+  if (boss.type === "BOSS1") {
+    spawnEnemyBullet(boss, 1, 0.4);
+    if (boss.phase >= 2) spawnEnemyBullet(boss, 1.2, 0.7);
+    if (boss.phase === 3) {
+      for (let i = 0; i < 3; i++) {
+        spawnEnemy("E3");
+      }
+    }
+  } else if (boss.type === "BOSS2") {
+    const segments = boss.phase === 1 ? 3 : boss.phase === 2 ? 5 : 7;
+    for (let i = 0; i < segments; i++) {
+      const angle = -Math.PI/2 + (i - (segments-1)/2) * 0.25;
+      enemyBullets.push({
+        x: boss.x,
+        y: boss.y,
+        w: 6,
+        h: 14,
+        vx: Math.cos(angle) * 3.2,
+        vy: Math.sin(angle) * 3.2
+      });
+    }
+  } else if (boss.type === "BOSS3") {
+    const beams = boss.phase === 1 ? 2 : boss.phase === 2 ? 3 : 4;
+    for (let i = 0; i < beams; i++) {
+      const angle = -Math.PI/2 + (i - (beams-1)/2) * 0.18;
+      enemyBullets.push({
+        x: boss.x,
+        y: boss.y,
+        w: 8,
+        h: 20,
+        vx: Math.cos(angle) * 4,
+        vy: Math.sin(angle) * 4
+      });
+    }
+  } else if (boss.type === "BOSS4") {
+    const waves = boss.phase === 1 ? 1 : boss.phase === 2 ? 2 : 3;
+    for (let w = 0; w < waves; w++) {
+      for (let i = -3; i <= 3; i++) {
+        enemyBullets.push({
+          x: boss.x + i * 18,
+          y: boss.y + boss.h/2 + w * 10,
+          w: 6,
+          h: 14,
+          vx: 0,
+          vy: 3.5 + w
+        });
+      }
+    }
+  }
+}
+
+function update(dt, time) {
+  if (!running) return;
+
+  player.x += (mouseX - player.x) * player.speed;
+  player.y += (mouseY - player.y) * player.speed;
+  player.x = Math.max(player.w / 2, Math.min(W - player.w / 2, player.x));
+  player.y = Math.max(player.h / 2, Math.min(H - player.h / 2, player.y));
+
+  shoot(time);
+
+  const settings = getDifficultySettings();
+
+  if (!bossActive) {
+    if (time - lastEnemySpawn > settings.enemySpawnInterval) {
+      lastEnemySpawn = time;
+      const types = ["E1", "E2", "E3"];
+      spawnEnemy(types[Math.floor(Math.random()*types.length)]);
+    }
+    if (time - lastShooterSpawn > settings.shooterSpawnInterval) {
+      lastShooterSpawn = time;
+      spawnEnemy("E4");
+    }
+    if (time - lastPowerupSpawn > settings.powerupInterval) {
+      lastPowerupSpawn = time;
+      spawnPowerup();
+    }
+  }
+
+  bullets.forEach(b => {
+    b.y += b.vy;
+    b.x += b.vx || 0;
+  });
+  bullets = bullets.filter(b => b.y > -20 && b.y < H + 20);
+
+  enemies.forEach(e => {
+    e.y += e.speed;
+    if (e.shooter && !bossActive) {
+      if (time - e.lastShot > e.shootCooldown) {
+        e.lastShot = time;
+        spawnEnemyBullet(e);
+      }
+    }
+  });
+  enemies = enemies.filter(e => e.y < H + 60 && e.hp > 0);
+
+  enemyBullets.forEach(b => {
+    b.y += b.vy;
+    b.x += b.vx;
+  });
+  enemyBullets = enemyBullets.filter(b => b.y < H + 40 && b.y > -40);
+
+  powerups.forEach(p => {
+    p.y += p.speed;
+  });
+  powerups = powerups.filter(p => p.y < H + 40);
+
+  bullets.forEach(b => {
+    enemies.forEach(e => {
+      if (rectsCollide(
+        { x: b.x, y: b.y, w: b.w, h: b.h },
+        { x: e.x, y: e.y, w: e.w, h: e.h }
+      )) {
+        e.hp -= player.damage;
+        b.y = -9999;
+        if (e.hp <= 0) {
+          score += e.type === "E2" ? 20 : e.type === "E4" ? 30 : 10;
+          scoreEl.textContent = score;
+        }
+      }
+    });
+  });
+  bullets = bullets.filter(b => b.y > -100);
+
+  if (bossActive && boss) {
+    bullets.forEach(b => {
+      if (rectsCollide(
+        { x: b.x, y: b.y, w: b.w, h: b.h },
+        { x: boss.x, y: boss.y, w: boss.w, h: boss.h }
+      )) {
+        boss.hp -= player.damage;
+        b.y = -9999;
+        if (boss.hp <= 0) {
+          score += 200;
+          scoreEl.textContent = score;
+        }
+      }
+    });
+    bullets = bullets.filter(b => b.y > -100);
+  }
+
+  enemies.forEach(e => {
+    if (rectsCollide(
+      { x: player.x, y: player.y, w: player.w, h: player.h },
+      { x: e.x, y: e.y, w: e.w, h: e.h }
+    )) {
+      damagePlayer(20);
+      e.y = H + 999;
+    }
+  });
+
+  enemyBullets.forEach(b => {
+    if (rectsCollide(
+      { x: player.x, y: player.y, w: player.w, h: player.h },
+      { x: b.x, y: b.y, w: b.w, h: b.h }
+    )) {
+      damagePlayer(15);
+      b.y = H + 999;
+    }
+  });
+
+  powerups.forEach(p => {
+    if (rectsCollide(
+      { x: player.x, y: player.y, w: player.w, h: player.h },
+      { x: p.x, y: p.y, w: p.w, h: p.h }
+    )) {
+      applyPowerup(p.type);
+      p.y = H + 999;
+    }
+  });
+  powerups = powerups.filter(p => p.y < H + 100);
+
+  if (!bossActive && nextBossIndex < bossThresholds.length && score >= bossThresholds[nextBossIndex]) {
+    spawnBoss(bossTypes[nextBossIndex]);
+    nextBossIndex++;
+  }
+
+  if (bossActive && boss && boss.hp <= 0) {
+    bossActive = false;
+    boss = null;
+    bossBarContainer.style.display = "none";
+    for (let i = 0; i < 3; i++) spawnPowerup();
+  }
+
+  if (player.health <= 0) {
+    running = false;
+    alert("Game Over! Score: " + score);
+  }
+
+  if (bossActive && boss) {
+    updateBoss(time, dt);
+  }
+}
+
+function drawBackground(time) {
+  if (bgStyle === "B1" || bgStyle === "B4") {
+    const g = ctx.createRadialGradient(W/2, H*0.2, 50, W/2, H*0.2, H);
+    g.addColorStop(0, "#0f172a");
+    g.addColorStop(0.4, "#020617");
+    g.addColorStop(1, "#000000");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  } else if (bgStyle === "B2") {
+    const g = ctx.createLinearGradient(0, H, 0, 0);
+    g.addColorStop(0, "#000000");
+    g.addColorStop(0.4, "#020617");
+    g.addColorStop(1, "#0b1120");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "rgba(59,130,246,0.25)";
+    ctx.beginPath();
+    ctx.ellipse(W/2, H*0.9, W*0.6, H*0.2, 0, 0, Math.PI*2);
+    ctx.fill();
+  } else if (bgStyle === "B3") {
+    ctx.fillStyle = "#020617";
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  if (bgStyle === "B1" || bgStyle === "B3" || bgStyle === "B4") {
+    starsFar.forEach(s => {
+      s.y += 0.1;
+      if (s.y > H) s.y = 0;
+      ctx.fillStyle = "rgba(148,163,184,0.5)";
+      ctx.fillRect(s.x, s.y, 1, 1);
+    });
+    starsMid.forEach(s => {
+      s.y += 0.2;
+      if (s.y > H) s.y = 0;
+      ctx.fillStyle = "rgba(191,219,254,0.7)";
+      ctx.fillRect(s.x, s.y, 1.5, 1.5);
+    });
+    starsNear.forEach(s => {
+      s.y += 0.35;
+      if (s.y > H) s.y = 0;
+      ctx.fillStyle = "rgba(248,250,252,0.9)";
+      ctx.fillRect(s.x, s.y, 2, 2);
+    });
+  }
+
+  if (bgStyle === "B1" || bgStyle === "B4") {
+    ctx.save();
+    ctx.globalAlpha = 0.25;
+    ctx.fillStyle = "#1d4ed8";
+    ctx.beginPath();
+    ctx.ellipse(W*0.3, H*0.25, 180, 120, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = "#7c3aed";
+    ctx.beginPath();
+    ctx.ellipse(W*0.7, H*0.15, 220, 140, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawPlayer() {
+  ctx.save();
+  ctx.translate(player.x, player.y);
+
+  if (planeStyle === "P1") {
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.moveTo(0, -player.h/2);
+    ctx.lineTo(-player.w/2, player.h/2);
+    ctx.lineTo(player.w/2, player.h/2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#0ea5e9";
+    ctx.fillRect(-player.w*0.15, -player.h*0.1, player.w*0.3, player.h*0.4);
+  } else if (planeStyle === "P2") {
+    ctx.fillStyle = "#ef4444";
+    ctx.beginPath();
+    ctx.moveTo(0, -player.h/2);
+    ctx.lineTo(-player.w/3, player.h/2);
+    ctx.lineTo(player.w/3, player.h/2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#111827";
+    ctx.fillRect(-player.w*0.2, -player.h*0.1, player.w*0.4, player.h*0.5);
+  } else if (planeStyle === "P3") {
+    ctx.fillStyle = "#e5e7eb";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, player.w*0.4, player.h*0.35, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = "#9ca3af";
+    ctx.beginPath();
+    ctx.ellipse(0, -player.h*0.1, player.w*0.2, player.h*0.15, 0, 0, Math.PI*2);
+    ctx.fill();
+  } else if (planeStyle === "P4") {
+    ctx.fillStyle = "#9ca3af";
+    ctx.fillRect(-player.w*0.4, -player.h*0.3, player.w*0.8, player.h*0.6);
+    ctx.fillStyle = "#4b5563";
+    ctx.fillRect(-player.w*0.2, -player.h*0.5, player.w*0.4, player.h*0.4);
+  }
+
+  if (player.shield > 0) {
+    ctx.strokeStyle = "rgba(56,189,248,0.8)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, player.w*0.7, 0, Math.PI*2);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawBoss() {
+  if (!boss) return;
+  ctx.save();
+  ctx.translate(boss.x, boss.y);
+
+  if (boss.type === "BOSS1") {
+    ctx.fillStyle = "#4b5563";
+    ctx.fillRect(-boss.w/2, -boss.h/2, boss.w, boss.h);
+    ctx.fillStyle = "#9ca3af";
+    ctx.fillRect(-boss.w*0.4, -boss.h*0.3, boss.w*0.8, boss.h*0.6);
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(-boss.w*0.45, -boss.h*0.1, boss.w*0.2, boss.h*0.2);
+    ctx.fillRect(boss.w*0.25, -boss.h*0.1, boss.w*0.2, boss.h*0.2);
+  } else if (boss.type === "BOSS2") {
+    ctx.fillStyle = "#7c3aed";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, boss.w/2, boss.h/2, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = "#a855f7";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, boss.w*0.3, boss.h*0.3, 0, 0, Math.PI*2);
+    ctx.fill();
+  } else if (boss.type === "BOSS3") {
+    ctx.fillStyle = "#22c55e";
+    ctx.beginPath();
+    ctx.arc(0, 0, boss.w/2, 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = "#bbf7d0";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, boss.w*0.7/2, 0, Math.PI*2);
+    ctx.stroke();
+  } else if (boss.type === "BOSS4") {
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(-boss.w/2, -boss.h/2, boss.w, boss.h);
+    ctx.fillStyle = "#b91c1c";
+    ctx.fillRect(-boss.w*0.2, -boss.h*0.6, boss.w*0.4, boss.h*0.4);
+  }
+
+  ctx.restore();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  drawBackground(lastTime);
+
+  bullets.forEach(b => {
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(b.x - b.w/2, b.y - b.h/2, b.w, b.h);
+  });
+
+  enemies.forEach(e => {
+    ctx.save();
+    ctx.translate(e.x, e.y);
+    if (e.type === "E1") {
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.moveTo(0, -e.h/2);
+      ctx.lineTo(-e.w/2, e.h/2);
+      ctx.lineTo(e.w/2, e.h/2);
+      ctx.closePath();
+      ctx.fill();
+    } else if (e.type === "E2") {
+      ctx.fillStyle = "#4b5563";
+      ctx.fillRect(-e.w/2, -e.h/2, e.w, e.h);
+    } else if (e.type === "E3") {
+      ctx.fillStyle = "#a855f7";
+      ctx.beginPath();
+      ctx.arc(0, 0, e.w/2, 0, Math.PI*2);
+      ctx.fill();
+    } else if (e.type === "E4") {
+      ctx.fillStyle = "#3b82f6";
+      ctx.fillRect(-e.w/2, -e.h/2, e.w, e.h);
+      ctx.fillStyle = "#1d4ed8";
+      ctx.fillRect(-e.w*0.2, -e.h*0.4, e.w*0.4, e.h*0.4);
+    }
+    ctx.restore();
+  });
+
+  enemyBullets.forEach(b => {
+    ctx.fillStyle = "#f97316";
+    ctx.fillRect(b.x - b.w/2, b.y - b.h/2, b.w, b.h);
+  });
+
+  powerups.forEach(p => {
+    ctx.fillStyle = "#22c55e";
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.w/2, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = "#000";
+    ctx.font = "10px system-ui";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const map = { spread: "S", rapid: "R", shield: "SH", health: "H", damage: "D" };
+    ctx.fillText(map[p.type] || "P", p.x, p.y);
+  });
+
+  drawPlayer();
+  if (bossActive && boss) drawBoss();
+}
+
+function loop(timestamp) {
+  if (!lastTime) lastTime = timestamp;
+  const dt = timestamp - lastTime;
+  lastTime = timestamp;
+
+  if (running) {
+    update(dt, timestamp);
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+
+startBtn.addEventListener("click", () => {
+  planeStyle = planeStyleSelect.value;
+  bgStyle = bgStyleSelect.value;
+  overlay.style.display = "none";
+  resetGame();
+  running = true;
+});
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
